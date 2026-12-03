@@ -1,0 +1,69 @@
+# ---------------------------------------------------------------------------
+# Real data, one region: NOAA OISST v2.1 (0.25 deg, daily) off Western Australia.
+# The box contains the 2011 "Ningaloo Nino" marine heatwave, the reference event for
+# checking the detector on real observations (proposal §7.2).
+#
+#   python -m mhw download --config config/oisst_western_australia.yaml [--fill-gaps]
+#   python -m mhw run      --config config/oisst_western_australia.yaml
+#   python -m mhw serve    # then choose "oisst_wa" in the Run menu
+#
+# OISST is both the climatology product and the product being monitored here
+# (operational_data: same_as_climatology), so there is no compatibility step, and
+# no forecast. For the global 0.25 deg record use region: null (about 55 GB as
+# float32 for 1991-2026 - see README "Running on real data").
+# ---------------------------------------------------------------------------
+run_name: oisst_wa
+description: "NOAA OISST v2.1 (0.25 deg) off Western Australia, 34-24 S, 108-116 E"
+kind: real
+region: [-34.0, -24.0, 108.0, 116.0]   # [lat_min, lat_max, lon_min, lon_max]
+
+paths:
+  root: ".."
+  raw_dir: data/raw/oisst_wa
+  processed_dir: data/processed/oisst_wa
+  figures_dir: outputs/figures/oisst_wa
+
+climatology_data:
+  source: netcdf
+  files: data/raw/oisst_wa/oisst/oisst_*.nc       # written by `python -m mhw download`
+  label: "NOAA OISST v2.1 (0.25 deg daily)"
+
+operational_data:
+  source: same_as_climatology
+
+climatology:                       # Hobday et al. (2016)
+  start_year: 1991
+  end_year: 2020
+  percentile: 90
+  window_half_width: 5
+  smooth_percentile: true
+  smooth_width: 31
+  min_valid_fraction: 0.7
+  min_window_fraction: 0.5
+  band_rows: 20
+
+detection:
+  min_duration: 5
+  join_across_gaps: true
+  max_gap: 2
+  max_pad_length: 2
+  band_rows: 20
+
+qc:
+  sst_min: -2.5
+  sst_max: 40.0
+  spike_threshold: 6.0
+
+compatibility:
+  enabled: false
+
+forecast:
+  enabled: false
+
+download:
+  provider: erddap                 # regional subsets, one request per year (≈ 15 s each)
+  dataset_id: ncdcOisst21Agg_LonPM180
+  # ERDDAP lacks ~1,100 days in 1992-1998 (half of most of those years). `--fill-gaps` fetches them
+  # from NCEI, one ~1.6 MB global file per day (≈ 1.9 GB for this region's gaps).
+  start_year: 1991
+  end_year: null                   # up to the latest available day

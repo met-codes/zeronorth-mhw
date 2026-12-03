@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Marine Heatwave Monitor</title>
+  <link rel="icon" href="assets/zn-monogram-night.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,300;1,400&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+  <link rel="stylesheet" href="css/app.css">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/plotly.js-dist-min@2.35.2/plotly.min.js"></script>
+  <script type="module" src="js/app.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="#monitor" aria-label="ZeroNorth">
+      <img class="logo-night" src="assets/zeronorth-wide-night.svg" alt="ZeroNorth">
+      <img class="logo-white" src="assets/zeronorth-wide-white.svg" alt="ZeroNorth">
+    </a>
+    <div class="app-title"><b>Marine heatwaves</b> <i>detection &amp; forecast</i></div>
+    <div class="meta">
+      <span id="run-badge"></span>
+      <label class="field" style="flex-direction:row;align-items:center;gap:8px">Run <select id="run-select"></select></label>
+      <span id="data-date"></span>
+      <button class="btn-secondary" id="theme-toggle" type="button" aria-label="Switch colour theme">Theme</button>
+    </div>
+  </header>
+
+  <nav class="tabs" role="tablist" aria-label="Sections">
+    <button class="tab" role="tab" data-view="monitor">Monitor</button>
+    <button class="tab" role="tab" data-view="forecast">Forecast</button>
+    <button class="tab" role="tab" data-view="history">History</button>
+    <button class="tab" role="tab" data-view="routes">Routes</button>
+    <button class="tab" role="tab" data-view="validation">Validation</button>
+    <button class="tab" role="tab" data-view="data">Data &amp; QC</button>
+  </nav>
+
+  <main>
+    <section class="view" id="view-monitor" hidden>
+      <div class="view-head">
+        <h1><b>Marine heatwaves</b> <i>right now</i></h1>
+        <p class="lede">Phase 1 detection (Hobday et al. 2016): a marine heatwave (MHW) is at least 5 days with SST above the
+          local 90th-percentile threshold of the 1991–2020 climatology. Severity follows Hobday et al. (2018).</p>
+      </div>
+      <div class="kpis" id="mon-kpis"></div>
+      <div class="grid-map">
+        <div class="card">
+          <div class="card-head">
+            <div><h2 id="mon-map-title">MHW category</h2><div class="sub">Hover for values · click a cell for its time series</div></div>
+            <div class="controls">
+              <label class="field">Layer
+                <select id="mon-layer">
+                  <option value="category">MHW category</option>
+                  <option value="anomaly">SST anomaly</option>
+                  <option value="sst">Sea surface temperature</option>
+                </select></label>
+              <label class="field">Date <input type="date" id="mon-date"></label>
+              <button class="btn-secondary" id="mon-latest" type="button">Latest day</button>
+            </div>
+          </div>
+          <div class="map-wrap"><div class="map" id="mon-map"></div></div>
+          <div class="legend" id="mon-legend"></div>
+        </div>
+        <div class="card side">
+          <h2>Largest MHW systems</h2>
+          <div class="sub" id="mon-systems-sub">Connected patches of MHW cells on the selected day</div>
+          <div class="list" id="mon-systems" style="margin-top:8px"></div>
+        </div>
+      </div>
+      <div id="mon-point"></div>
+      <div id="mon-charts"></div>
+    </section>
+
+    <section class="view" id="view-forecast" hidden>
+      <div class="view-head">
+        <h1><b>Potential MHW conditions</b> <i>next 10 days</i></h1>
+        <p class="lede">Phase 2: every ensemble member is compared with the same Phase 1 threshold. The observed last 30 days are
+          prepended so the 5-day rule works across today. Results are potential conditions, not confirmed events.</p>
+      </div>
+      <div class="kpis" id="fc-kpis"></div>
+      <div class="grid-map">
+        <div class="card">
+          <div class="card-head">
+            <div><h2 id="fc-map-title">Forecast status</h2><div class="sub">Hover for values · click a cell for the ensemble plume</div></div>
+            <div class="controls">
+              <label class="field">Layer
+                <select id="fc-layer">
+                  <option value="fc_status">Status over the horizon</option>
+                  <option value="fc_prob">Probability of MHW conditions</option>
+                  <option value="fc_exceed">Probability SST &gt; threshold</option>
+                  <option value="fc_category">Likely category</option>
+                  <option value="fc_anomaly">Ensemble-mean SST anomaly</option>
+                </select></label>
+              <label class="field">Lead <span><input type="range" id="fc-lead" min="1" max="10" value="5"> <span id="fc-lead-label"></span></span></label>
+            </div>
+          </div>
+          <div class="map-wrap"><div class="map" id="fc-map"></div></div>
+          <div class="legend" id="fc-legend"></div>
+        </div>
+        <div class="card side">
+          <h2>How to read the status</h2>
+          <div class="list small" id="fc-status-help" style="margin-top:8px"></div>
+        </div>
+      </div>
+      <div id="fc-point"></div>
+      <div id="fc-charts"></div>
+    </section>
+
+    <section class="view" id="view-history" hidden>
+      <div class="view-head">
+        <h1><b>Historical</b> <i>marine heatwaves</i></h1>
+        <p class="lede">Every grid cell of the long climatology product, analysed with the same rules: how often MHWs occur,
+          how long they last, how intense they get, and how this has changed.</p>
+      </div>
+      <div class="grid-map">
+        <div class="card">
+          <div class="card-head">
+            <div><h2 id="hist-map-title">MHW events per year</h2><div class="sub">Hover for values · click a cell for its time series</div></div>
+            <div class="controls">
+              <label class="field">Layer
+                <select id="hist-layer">
+                  <option value="stat_frequency">Events per year</option>
+                  <option value="stat_total_days">MHW days per year</option>
+                  <option value="stat_mean_duration">Mean duration</option>
+                  <option value="stat_mean_intensity">Mean peak intensity</option>
+                  <option value="stat_max_intensity">Highest peak intensity</option>
+                  <option value="category">Category on a date</option>
+                </select></label>
+              <label class="field" id="hist-date-field" hidden>Date <input type="date" id="hist-date"></label>
+            </div>
+          </div>
+          <div class="map-wrap"><div class="map" id="hist-map"></div></div>
+          <div class="legend" id="hist-legend"></div>
+        </div>
+        <div class="card side">
+          <h2>Jump to an event</h2>
+          <div class="sub">Shows the category map on the event's peak day</div>
+          <div class="list" id="hist-jumps" style="margin-top:8px"></div>
+        </div>
+      </div>
+      <div id="hist-point"></div>
+      <div id="hist-charts"></div>
+    </section>
+
+    <section class="view" id="view-routes" hidden>
+      <div class="view-head">
+        <h1><b>Route</b> <i>SST exposure</i></h1>
+        <p class="lede">Sample observed, forecast and climatological SST along a voyage at constant speed. MHW exposure says how
+          unusual the water is; absolute SST (30 / 32 °C) is what matters for seawater cooling.</p>
+      </div>
+      <div class="card">
+        <div class="controls">
+          <label class="field">Route <select id="rt-route"></select></label>
+          <label class="field">Departure <input type="date" id="rt-depart"></label>
+          <label class="field">Speed (kn) <input type="number" id="rt-speed" min="3" max="40" step="0.5" value="14"></label>
+          <button class="btn" id="rt-run" type="button">Calculate exposure</button>
+        </div>
+      </div>
+      <div class="kpis" id="rt-kpis" style="margin-top:20px"></div>
+      <div class="grid-map">
+        <div class="card">
+          <div class="card-head"><div><h2>Route and MHW conditions at departure</h2>
+            <div class="sub">Line colour: category where the vessel is in MHW conditions; grey otherwise. Dashed beyond the observations.</div></div></div>
+          <div class="map-wrap"><div class="map short" id="rt-map"></div></div>
+          <div class="legend" id="rt-legend"></div>
+        </div>
+        <div class="card side">
+          <h2>MHW stretches</h2>
+          <div id="rt-segments" class="scroll" style="margin-top:8px"></div>
+        </div>
+      </div>
+      <div id="rt-charts"></div>
+      <div class="card"><h2>Caveats</h2><div id="rt-caveats" class="small"></div></div>
+    </section>
+
+    <section class="view" id="view-validation" hidden>
+      <div class="view-head">
+        <h1><b>Validation</b> <i>and performance</i></h1>
+        <p class="lede">Proposal §7: controlled test cases with known answers, checks against known events, agreement between
+          products, and verification of past forecasts against what was later observed.</p>
+      </div>
+      <div id="val-content"></div>
+    </section>
+
+    <section class="view" id="view-data" hidden>
+      <div class="view-head">
+        <h1><b>Data</b> <i>and quality control</i></h1>
+        <p class="lede">Where the numbers come from, what the quality control found, and how the near-real-time product compares
+          with the product the thresholds were built from (proposal §5, §6.1, §12).</p>
+      </div>
+      <div id="data-content"></div>
+    </section>
+  </main>
+  <footer>
+    Prototype for the ZeroNorth Global Marine Heatwave Detection &amp; Forecasting proposal. Methods: Hobday et al. (2016, 2018).
+    Land polygons: Natural Earth (public domain). <span id="footer-note"></span>
+  </footer>
+</body>
+</html>

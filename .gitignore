@@ -1,0 +1,11 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+*.egg-info/
+.DS_Store
+
+# Data and generated outputs (re-creatable with `python -m mhw demo`)
+data/raw/
+data/processed/
+outputs/

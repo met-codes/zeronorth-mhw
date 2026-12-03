@@ -1,0 +1,26 @@
+# Core scientific stack (proposal §8)
+numpy>=1.26
+pandas>=2.1
+xarray>=2024.1
+netCDF4>=1.6
+scipy>=1.11
+matplotlib>=3.8
+cartopy>=0.22
+dask>=2024.1
+
+# Configuration, downloads
+pyyaml>=6.0
+requests>=2.31
+
+# API + dashboard server
+fastapi>=0.110
+uvicorn>=0.27
+
+# Tests
+pytest>=8
+httpx>=0.27
+
+# Optional:
+#   cdsapi>=0.7          -> ERA5 downloads (needs a Copernicus CDS account + ~/.cdsapirc)
+#   marineHeatWaves      -> reference implementation, only used by an optional cross-check test:
+#                           pip install git+https://github.com/ecjoliver/marineHeatWaves

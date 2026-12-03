@@ -1,0 +1,84 @@
+# ---------------------------------------------------------------------------
+# Synthetic demo run - the whole system end-to-end without downloading data.
+#   python -m mhw demo          (generates the data, then runs every pipeline step)
+#
+# The synthetic "OISST-like" product (2 deg) plays the role of the 0.25 deg climatology
+# dataset; the "ZeroNorth-like" product (1 deg, daily + hourly) plays the 0.125 deg
+# operational SST. Same code, same steps as a real run - only coarser so it runs in minutes.
+# ---------------------------------------------------------------------------
+run_name: demo
+description: "Synthetic demo world: OISST-like 2 deg climatology product + ZeroNorth-like 1 deg operational product"
+kind: synthetic
+region: null                       # null = global; or [lat_min, lat_max, lon_min, lon_max]
+
+paths:
+  root: ".."                       # project root, relative to this file
+  raw_dir: data/raw/demo
+  processed_dir: data/processed/demo
+  figures_dir: outputs/figures/demo
+
+climatology_data:                  # long record used for the climatology (proposal §5.2)
+  source: synthetic
+  files: data/raw/demo/climatology_product/sst_*.nc
+  label: "Synthetic OISST-like product (2 deg, 1991-2026)"
+
+operational_data:                  # near-real-time product to monitor (proposal §5.1)
+  source: synthetic
+  files: data/raw/demo/operational_daily/zn_sst_daily_*.nc
+  hourly_files: data/raw/demo/operational_hourly/zn_sst_hourly_*.nc
+  temporal_meaning: instantaneous  # what one hourly value represents - confirm with the provider!
+  start: "2020-01-01"
+  label: "Synthetic ZeroNorth-like SST (1 deg hourly/daily, 2020-)"
+
+climatology:                       # Hobday et al. (2016) - proposal §6.3
+  start_year: 1991
+  end_year: 2020
+  percentile: 90
+  window_half_width: 5             # 11-day window
+  smooth_percentile: true
+  smooth_width: 31                 # 31-day smoothing
+  min_valid_fraction: 0.7
+  min_window_fraction: 0.5
+  band_rows: 10
+
+detection:                         # Hobday et al. (2016) - proposal §6.4
+  min_duration: 5
+  join_across_gaps: true
+  max_gap: 2
+  max_pad_length: 2                # interpolate missing-data gaps of <= 2 days before detection
+  band_rows: 6                     # latitude rows per block (memory control: 36-year record)
+
+qc:                                # proposal §6.1
+  sst_min: -2.5
+  sst_max: 40.0
+  spike_threshold: 6.0
+  min_hours_per_day: 18
+
+grid:                              # proposal §6.2
+  min_valid_fraction: 0.5
+
+compatibility:                     # proposal §12
+  enabled: true
+  bias_correction: none            # none | monthly
+
+forecast:                          # Phase 2 - proposal §6.6
+  enabled: true
+  files: data/raw/demo/forecast/forecast_*.nc
+  hindcast_files: data/raw/demo/forecast/hindcast_*.nc
+  probability_threshold: 0.5
+  possible_threshold: 0.2
+  observed_window_days: 30
+
+demo:
+  analysis_resolution: 2.0
+  operational_resolution: 1.0
+  start: "1991-01-01"
+  end: "2026-11-30"
+  operational_start: "2020-01-01"
+  hourly_days: 7
+  forecast_leads: 10
+  ensemble_members: 20
+  hindcast_inits: 15
+  hindcast_spacing_days: 2
+  hindcast_members: 10
+  seed: 42
